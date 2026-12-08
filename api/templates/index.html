@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manager Fortigate - Módulo On-Premise</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased p-6">
+    <div class="max-w-5xl mx-auto space-y-6" x-data="moduleApp()">
+        <!-- Header -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 text-xl">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg font-bold text-white">Manager Fortigate</h1>
+                        <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Solo Lectura v1.0</span>
+                        <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full"
+                              :class="overview.mode === 'live' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'"
+                              x-text="overview.mode === 'live' ? 'LIVE API' : 'DEMO MODE'"></span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Módulo On-Premise conectado a 1 FortiGate vía REST API</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <span class="px-3 py-1.5 rounded-lg border"
+                      :class="cfg.enrolled ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-400'">
+                    <i class="fa-solid fa-link mr-1"></i>
+                    <span x-text="cfg.enrolled ? 'Enrolado: ' + cfg.device_id : 'No enrolado en Plano de Control'"></span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Overview Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <div class="text-[11px] text-slate-400">Hostname</div>
+                <div class="text-sm font-bold text-white mt-1" x-text="overview.system?.hostname || '-'"></div>
+                <div class="text-[11px] text-slate-500 font-mono" x-text="overview.system?.serial || ''"></div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <div class="text-[11px] text-slate-400">Políticas Firewall</div>
+                <div class="text-2xl font-bold text-sky-400 mt-1" x-text="overview.counts?.policies ?? 0"></div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <div class="text-[11px] text-slate-400">Interfaces</div>
+                <div class="text-2xl font-bold text-emerald-400 mt-1" x-text="overview.counts?.interfaces ?? 0"></div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <div class="text-[11px] text-slate-400">Objetos Dirección</div>
+                <div class="text-2xl font-bold text-indigo-400 mt-1" x-text="overview.counts?.addresses ?? 0"></div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <div class="text-[11px] text-slate-400">Rutas Estáticas</div>
+                <div class="text-2xl font-bold text-amber-400 mt-1" x-text="overview.counts?.routes ?? 0"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- FortiGate Connection Settings -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+                <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-sky-400"></i> Configuración FortiGate (1 Dispositivo)
+                </h2>
+                <div class="space-y-3 text-xs">
+                    <div>
+                        <label class="block text-slate-400 mb-1">Nombre del Dispositivo</label>
+                        <input x-model="cfg.device_name" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-slate-400 mb-1">Host / IP FortiGate</label>
+                            <input x-model="cfg.fortigate_host" placeholder="https://192.168.1.99" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">VDOM</label>
+                            <input x-model="cfg.fortigate_vdom" placeholder="root" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">REST API Token (Solo Lectura)</label>
+                        <input type="password" x-model="cfg.fortigate_api_token" :placeholder="cfg.has_token ? '•••••••• (guardado)' : 'Token API FortiOS'" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                    </div>
+                    <div class="flex items-center gap-4 pt-1">
+                        <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+                            <input type="checkbox" x-model="cfg.demo_mode" class="rounded bg-slate-950 border-slate-700">
+                            Modo Demo (si no hay FortiGate físico)
+                        </label>
+                        <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+                            <input type="checkbox" x-model="cfg.verify_ssl" class="rounded bg-slate-950 border-slate-700">
+                            Verificar SSL
+                        </label>
+                    </div>
+                    <button @click="saveSettings()" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">
+                        Guardar Configuración
+                    </button>
+                    <p x-show="msg" class="text-emerald-400 text-xs" x-text="msg"></p>
+                </div>
+            </div>
+
+            <!-- Control Plane Enrollment -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+                <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i> Conexión con Plano de Control
+                </h2>
+                <div class="space-y-3 text-xs">
+                    <div>
+                        <label class="block text-slate-400 mb-1">URL del Plano de Control</label>
+                        <input x-model="cfg.manager_url" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">Endpoint URL de este Módulo (alcanzable por Manager)</label>
+                        <input x-model="cfg.endpoint_url" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">Token de Enrolamiento (umn_live_...)</label>
+                        <input x-model="enrollToken" placeholder="umn_live_..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono">
+                    </div>
+                    <button @click="enroll()" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+                        Enrolar en Manager Devices
+                    </button>
+                    <p x-show="enrollMsg" class="text-xs" :class="enrollOk ? 'text-emerald-400' : 'text-red-400'" x-text="enrollMsg"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function moduleApp() {
+            return {
+                cfg: {{ config | tojson }},
+                overview: {},
+                enrollToken: '',
+                msg: '',
+                enrollMsg: '',
+                enrollOk: true,
+                async init() {
+                    await this.loadOverview();
+                },
+                async loadOverview() {
+                    const r = await fetch('/api/fortigate/overview');
+                    if (r.ok) this.overview = await r.json();
+                },
+                async saveSettings() {
+                    this.msg = '';
+                    const r = await fetch('/api/settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(this.cfg)
+                    });
+                    if (r.ok) {
+                        this.msg = 'Configuración guardada.';
+                        await this.loadOverview();
+                    }
+                },
+                async enroll() {
+                    this.enrollMsg = '';
+                    const r = await fetch('/api/enroll', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            manager_url: this.cfg.manager_url,
+                            endpoint_url: this.cfg.endpoint_url,
+                            enrollment_token: this.enrollToken
+                        })
+                    });
+                    const data = await r.json();
+                    if (r.ok) {
+                        this.enrollOk = true;
+                        this.cfg.enrolled = true;
+                        this.cfg.device_id = data.device_id;
+                        this.enrollMsg = 'Enrolado correctamente como ' + data.device_id;
+                    } else {
+                        this.enrollOk = false;
+                        this.enrollMsg = data.detail || 'Error al enrolar';
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
