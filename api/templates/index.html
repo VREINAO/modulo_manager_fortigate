@@ -19,7 +19,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-lg font-bold text-white">Manager Fortigate</h1>
-                        <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Solo Lectura v1.0</span>
+                        <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Solo Lectura v1.1</span>
                         <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full"
                               :class="overview.mode === 'live' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'"
                               x-text="overview.mode === 'live' ? 'LIVE API' : 'DEMO MODE'"></span>
@@ -27,7 +27,12 @@
                     <p class="text-xs text-slate-400 mt-0.5">Módulo On-Premise conectado a 1 FortiGate vía REST API</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span x-show="cfg.connection_mode === 'tunnel'" class="px-3 py-1.5 rounded-lg border flex items-center gap-1.5"
+                      :class="tunnelBadgeClass()">
+                    <i class="fa-solid fa-lock"></i>
+                    <span x-text="tunnelBadgeText()"></span>
+                </span>
                 <span class="px-3 py-1.5 rounded-lg border"
                       :class="cfg.enrolled ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-400'">
                     <i class="fa-solid fa-link mr-1"></i>
@@ -110,20 +115,53 @@
                 </h2>
                 <div class="space-y-3 text-xs">
                     <div>
-                        <label class="block text-slate-400 mb-1">URL del Plano de Control</label>
-                        <input x-model="cfg.manager_url" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                        <label class="block text-slate-400 mb-1">Modo de Conexión</label>
+                        <select x-model="cfg.connection_mode" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                            <option value="tunnel">Túnel Inverso Chisel (Zero-Inbound)</option>
+                            <option value="direct">Directo (red local / Docker)</option>
+                        </select>
                     </div>
                     <div>
+                        <label class="block text-slate-400 mb-1">URL del Plano de Control</label>
+                        <input x-model="cfg.manager_url" placeholder="https://manager.tudominio.com o http://host.docker.internal:8000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                    </div>
+                    <div x-show="cfg.connection_mode === 'tunnel'" class="space-y-3">
+                        <div>
+                            <label class="block text-slate-400 mb-1">URL Servidor Chisel (opcional override)</label>
+                            <input x-model="tunnelServerOverride" :placeholder="tunnelInfo.server_url || 'Se asigna automáticamente al enrolar'" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono">
+                        </div>
+                        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-1.5 text-[11px]">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-400">Estado del Sidecar Chisel</span>
+                                <span class="font-semibold uppercase" :class="tunnelTextColor()" x-text="tunnelInfo.runtime?.state || 'disabled'"></span>
+                            </div>
+                            <div class="flex items-center justify-between" x-show="tunnelInfo.remote_port">
+                                <span class="text-slate-400">Puerto Remoto Asignado</span>
+                                <span class="font-mono text-sky-300" x-text="tunnelInfo.remote_port"></span>
+                            </div>
+                            <div class="flex items-center justify-between" x-show="tunnelInfo.server_url">
+                                <span class="text-slate-400">Servidor Chisel</span>
+                                <span class="font-mono text-slate-200 truncate max-w-[230px]" x-text="tunnelInfo.server_url"></span>
+                            </div>
+                            <p x-show="tunnelInfo.runtime?.last_error" class="text-amber-300 font-mono break-all pt-1" x-text="tunnelInfo.runtime?.last_error"></p>
+                        </div>
+                    </div>
+                    <div x-show="cfg.connection_mode === 'direct'">
                         <label class="block text-slate-400 mb-1">Endpoint URL de este Módulo (alcanzable por Manager)</label>
-                        <input x-model="cfg.endpoint_url" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                        <input x-model="cfg.endpoint_url" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="block text-slate-400 mb-1">Token de Enrolamiento (umn_live_...)</label>
                         <input x-model="enrollToken" placeholder="umn_live_..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono">
                     </div>
-                    <button @click="enroll()" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
-                        Enrolar en Manager Devices
-                    </button>
+                    <div class="flex gap-2">
+                        <button @click="enroll()" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+                            Enrolar y Conectar
+                        </button>
+                        <button x-show="tunnelInfo.enabled" @click="disconnectTunnel()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-red-600/30 border border-slate-700 hover:border-red-500/40 text-slate-300 hover:text-red-300 font-semibold transition" title="Desconectar túnel Chisel">
+                            <i class="fa-solid fa-power-off"></i>
+                        </button>
+                    </div>
                     <p x-show="enrollMsg" class="text-xs" :class="enrollOk ? 'text-emerald-400' : 'text-red-400'" x-text="enrollMsg"></p>
                 </div>
             </div>
@@ -134,6 +172,13 @@
         function moduleApp() {
             return {
                 cfg: {{ config | tojson }},
+                tunnelInfo: {
+                    enabled: {{ (config.tunnel.enabled if config.tunnel else false) | tojson }},
+                    server_url: {{ (config.tunnel.server_url if config.tunnel else '') | tojson }},
+                    remote_port: {{ (config.tunnel.remote_port if config.tunnel else 0) | tojson }},
+                    runtime: {{ tunnel_status | tojson }}
+                },
+                tunnelServerOverride: '',
                 overview: {},
                 enrollToken: '',
                 msg: '',
@@ -141,10 +186,38 @@
                 enrollOk: true,
                 async init() {
                     await this.loadOverview();
+                    await this.loadTunnelStatus();
+                    setInterval(() => this.loadTunnelStatus(), 5000);
                 },
                 async loadOverview() {
                     const r = await fetch('/api/fortigate/overview');
                     if (r.ok) this.overview = await r.json();
+                },
+                async loadTunnelStatus() {
+                    try {
+                        const r = await fetch('/api/tunnel/status');
+                        if (r.ok) this.tunnelInfo = await r.json();
+                    } catch (e) {}
+                },
+                tunnelBadgeClass() {
+                    const s = this.tunnelInfo.runtime?.state || 'disabled';
+                    if (s === 'connected') return 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
+                    if (s === 'connecting' || s === 'reconnecting') return 'bg-amber-500/10 border-amber-500/30 text-amber-300';
+                    return 'bg-slate-800 border-slate-700 text-slate-400';
+                },
+                tunnelTextColor() {
+                    const s = this.tunnelInfo.runtime?.state || 'disabled';
+                    if (s === 'connected') return 'text-emerald-400';
+                    if (s === 'connecting' || s === 'reconnecting') return 'text-amber-300';
+                    return 'text-slate-400';
+                },
+                tunnelBadgeText() {
+                    const s = this.tunnelInfo.runtime?.state || 'disabled';
+                    const port = this.tunnelInfo.remote_port;
+                    if (s === 'connected') return `Túnel activo (:${port})`;
+                    if (s === 'connecting') return `Conectando túnel...`;
+                    if (s === 'reconnecting') return `Reconectando túnel...`;
+                    return 'Túnel inactivo';
                 },
                 async saveSettings() {
                     this.msg = '';
@@ -165,7 +238,9 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             manager_url: this.cfg.manager_url,
+                            connection_mode: this.cfg.connection_mode,
                             endpoint_url: this.cfg.endpoint_url,
+                            tunnel_server_url: this.tunnelServerOverride,
                             enrollment_token: this.enrollToken
                         })
                     });
@@ -174,10 +249,23 @@
                         this.enrollOk = true;
                         this.cfg.enrolled = true;
                         this.cfg.device_id = data.device_id;
-                        this.enrollMsg = 'Enrolado correctamente como ' + data.device_id;
+                        if (data.tunnel) {
+                            this.enrollMsg = `Enrolado como ${data.device_id}. Levantando túnel Chisel en puerto ${data.tunnel.remote_port}...`;
+                        } else {
+                            this.enrollMsg = 'Enrolado correctamente como ' + data.device_id;
+                        }
+                        await this.loadTunnelStatus();
                     } else {
                         this.enrollOk = false;
                         this.enrollMsg = data.detail || 'Error al enrolar';
+                    }
+                },
+                async disconnectTunnel() {
+                    const r = await fetch('/api/tunnel/disconnect', { method: 'POST' });
+                    if (r.ok) {
+                        this.enrollOk = true;
+                        this.enrollMsg = 'Túnel Chisel desconectado.';
+                        await this.loadTunnelStatus();
                     }
                 }
             }

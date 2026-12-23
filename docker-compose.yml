@@ -1,9 +1,9 @@
 services:
   # ----------------------------------------------------------------------------
-  # 1. Manager Fortigate API & Local UI (Solo Lectura v1.0)
+  # 1. Manager Fortigate API & Local UI (Solo Lectura v1.1)
   # ----------------------------------------------------------------------------
   api:
-    image: ${DOCKER_IMAGE_API:-barted/modulo_manager_fortigate:api-v1.0}
+    image: ${DOCKER_IMAGE_API:-barted/modulo_manager_fortigate:api-v1.1}
     build:
       context: ./api
       dockerfile: Dockerfile
@@ -20,12 +20,45 @@ services:
       - FORTIGATE_VDOM=${FORTIGATE_VDOM:-root}
       - FORTIGATE_VERIFY_SSL=${FORTIGATE_VERIFY_SSL:-false}
       - DEMO_MODE=${DEMO_MODE:-true}
-      - MANAGER_URL=${MANAGER_URL:-http://universal_manager_web:8000}
+      - MANAGER_URL=${MANAGER_URL:-http://host.docker.internal:8000}
+      - CONNECTION_MODE=${CONNECTION_MODE:-tunnel}
       - DEVICE_NAME=${DEVICE_NAME:-FortiGate-OnPrem-01}
       - DEVICE_LOCATION=${DEVICE_LOCATION:-On-Premise}
+      - CHISEL_SERVER_URL=${CHISEL_SERVER_URL:-}
+      - CHISEL_AUTH=${CHISEL_AUTH:-}
+      - TUNNEL_REMOTE_PORT=${TUNNEL_REMOTE_PORT:-0}
+      - TUNNEL_LOCAL_TARGET=${TUNNEL_LOCAL_TARGET:-api:8080}
+      - TUNNEL_KEEPALIVE=${TUNNEL_KEEPALIVE:-25s}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - manager_fortigate_net
-      - manager_network
+
+  # ----------------------------------------------------------------------------
+  # 2. Site Gateway Sidecar: Chisel Client (Túnel Inverso Zero-Inbound)
+  # ----------------------------------------------------------------------------
+  chisel:
+    image: ${DOCKER_IMAGE_CHISEL:-barted/modulo_manager_fortigate:chisel-v1.0}
+    build:
+      context: ./chisel
+      dockerfile: Dockerfile
+    container_name: universal_manager_fortigate_chisel
+    restart: unless-stopped
+    depends_on:
+      - api
+    volumes:
+      - manager_fortigate_data:/app/data
+    environment:
+      - DATA_DIR=/app/data
+      - LOCAL_TARGET=${TUNNEL_LOCAL_TARGET:-api:8080}
+      - CHISEL_SERVER_URL=${CHISEL_SERVER_URL:-}
+      - CHISEL_AUTH=${CHISEL_AUTH:-}
+      - TUNNEL_REMOTE_PORT=${TUNNEL_REMOTE_PORT:-0}
+      - TUNNEL_KEEPALIVE=${TUNNEL_KEEPALIVE:-25s}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - manager_fortigate_net
 
 volumes:
   manager_fortigate_data:
@@ -34,5 +67,3 @@ networks:
   manager_fortigate_net:
     name: manager_fortigate_net
     driver: bridge
-  manager_network:
-    external: true
