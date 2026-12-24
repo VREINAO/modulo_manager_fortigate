@@ -3,7 +3,7 @@ FROM alpine:3.20
 
 RUN apk add --no-cache ca-certificates jq
 
-COPY --from=chisel_bin /chisel /usr/local/bin/chisel
+COPY --from=chisel_bin /ko-app/chisel /usr/local/bin/chisel
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
