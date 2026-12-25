@@ -124,6 +124,133 @@ DEMO_DATA: Dict[str, Any] = {
         {"seq-num": 2, "dst": "0.0.0.0 0.0.0.0", "gateway": "190.50.10.1", "device": "wan2", "distance": 20, "priority": 1, "status": "enable", "comment": "Ruta respaldo ISP Backup"},
         {"seq-num": 3, "dst": "10.20.0.0 255.255.0.0", "gateway": "10.10.0.254", "device": "internal", "distance": 10, "priority": 1, "status": "enable", "comment": "Red sucursales"},
     ],
+    "dns": {
+        "config": {
+            "primary": "208.91.112.53",
+            "secondary": "208.91.112.52",
+            "protocol": "cleartext",
+            "domain": ["corp.local"],
+            "ip6-primary": "::",
+            "ip6-secondary": "::",
+        },
+        "databases": [],
+    },
+    "sdwan": {
+        "config": {
+            "status": "enable",
+            "load-balance-mode": "source-ip-based",
+            "zones": [{"name": "virtual-wan-link"}],
+            "members": [
+                {"seq-num": 1, "interface": "wan1", "zone": "virtual-wan-link", "gateway": "200.10.20.1", "status": "enable"},
+                {"seq-num": 2, "interface": "wan2", "zone": "virtual-wan-link", "gateway": "190.50.10.1", "status": "enable"},
+            ],
+            "service": [
+                {"id": 1, "name": "Prefer_WAN1_Web", "mode": "priority", "status": "enable", "dst": [{"name": "all"}], "priority-members": [{"seq-num": 1}, {"seq-num": 2}]},
+            ],
+        },
+        "members_status": [
+            {"seq": 1, "interface": "wan1", "link": "up", "tx_bandwidth": 124000, "rx_bandwidth": 845000, "session": 312},
+            {"seq": 2, "interface": "wan2", "link": "up", "tx_bandwidth": 18000, "rx_bandwidth": 42000, "session": 24},
+        ],
+        "health_checks": {
+            "Internet": {
+                "wan1": {"status": "up", "latency": 12.4, "jitter": 1.1, "packet_loss": 0.0},
+                "wan2": {"status": "up", "latency": 28.9, "jitter": 3.4, "packet_loss": 0.0},
+            }
+        },
+    },
+    "policy_routes": [
+        {
+            "seq-num": 1,
+            "input-device": [{"name": "internal"}],
+            "src": [{"name": "LAN_10.10.0.0/24"}],
+            "dst": [{"name": "all"}],
+            "protocol": 6,
+            "start-port": 443,
+            "end-port": 443,
+            "gateway": "200.10.20.1",
+            "output-device": "wan1",
+            "status": "enable",
+            "comments": "Forzar HTTPS por ISP principal",
+        }
+    ],
+    "ospf": {
+        "config": {
+            "router-id": "0.0.0.0",
+            "abr-type": "cisco",
+            "area": [],
+            "network": [],
+            "ospf-interface": [],
+            "redistribute": [],
+        },
+        "neighbors": [],
+    },
+    "bgp": {
+        "config": {
+            "as": 0,
+            "router-id": "0.0.0.0",
+            "keepalive-timer": 60,
+            "holdtime-timer": 180,
+            "neighbor": [],
+            "network": [],
+            "redistribute": [],
+        },
+        "neighbors": [],
+    },
+    "routing_objects": {
+        "prefix_lists": [
+            {"name": "LAN_Prefixes", "rule": [{"id": 1, "prefix": "10.10.0.0 255.255.255.0", "action": "permit"}]},
+        ],
+        "route_maps": [],
+        "access_lists": [
+            {"name": "RFC1918_ACL", "rule": [{"id": 1, "prefix": "10.0.0.0 255.0.0.0", "action": "permit"}]},
+        ],
+    },
+    "diagnostics": {
+        "routing_table": [
+            {"ip_version": 4, "type": "static", "ip_mask": "0.0.0.0/0", "distance": 10, "metric": 0, "gateway": "200.10.20.1", "interface": "wan1"},
+            {"ip_version": 4, "type": "connect", "ip_mask": "10.10.0.0/24", "distance": 0, "metric": 0, "gateway": "0.0.0.0", "interface": "internal"},
+        ],
+        "arp_table": [
+            {"ip": "10.10.0.10", "mac": "00:11:22:33:44:55", "interface": "internal", "age": 12},
+        ],
+    },
+    "local_in_policies": [
+        {
+            "policyid": 1,
+            "intf": [{"name": "wan1"}],
+            "srcaddr": [{"name": "all"}],
+            "dstaddr": [{"name": "all"}],
+            "service": [{"name": "HTTPS"}],
+            "action": "accept",
+            "schedule": "always",
+            "status": "enable",
+            "comments": "Acceso administrativo HTTPS restringido",
+        }
+    ],
+    "dos_policies": [
+        {
+            "policyid": 1,
+            "interface": "wan1",
+            "srcaddr": [{"name": "all"}],
+            "dstaddr": [{"name": "all"}],
+            "service": [{"name": "ALL"}],
+            "status": "enable",
+            "comments": "Proteccion DoS perimetral WAN1",
+        }
+    ],
+    "webfilter": [
+        {"name": "default", "feature-set": "flow", "comment": "Default web filtering profile"},
+        {"name": "monitor-all", "feature-set": "flow", "comment": "Monitor all web traffic"},
+    ],
+    "app_control": [
+        {"name": "default", "other-application-action": "pass", "other-application-log": "disable", "comment": "Default application control"},
+        {"name": "block-high-risk", "other-application-action": "pass", "other-application-log": "enable", "comment": "Block high risk apps"},
+    ],
+    "ssl_ssh": [
+        {"name": "certificate-inspection", "ssl": {"inspect-all": "certificate-inspection"}, "comment": "Read-only SSL header inspection"},
+        {"name": "deep-inspection", "ssl": {"inspect-all": "deep-inspection"}, "comment": "Full SSL/SSH inspection"},
+    ],
 }
 
 
@@ -204,10 +331,109 @@ class FortiGateReadOnlyClient:
         data = await self._get("/api/v2/cmdb/firewall.service/custom")
         return data.get("results", [])
 
+    async def _get_optional(self, path: str, default: Any) -> Any:
+        try:
+            data = await self._get(path)
+            res = data.get("results")
+            return default if res is None else res
+        except Exception:
+            return default
+
     async def get_routes(self) -> List[Dict[str, Any]]:
         if self.demo_mode:
             return DEMO_DATA["routes"]
         data = await self._get("/api/v2/cmdb/router/static")
+        return data.get("results", [])
+
+    async def get_dns(self) -> Dict[str, Any]:
+        if self.demo_mode:
+            return DEMO_DATA["dns"]
+        config = await self._get_optional("/api/v2/cmdb/system/dns", {})
+        databases = await self._get_optional("/api/v2/cmdb/system/dns-database", [])
+        return {"config": config, "databases": databases}
+
+    async def get_sdwan(self) -> Dict[str, Any]:
+        if self.demo_mode:
+            return DEMO_DATA["sdwan"]
+        config = await self._get_optional("/api/v2/cmdb/system/sdwan", {})
+        members_status = await self._get_optional("/api/v2/monitor/virtual-wan/members", [])
+        health_checks = await self._get_optional("/api/v2/monitor/virtual-wan/health-check", {})
+        return {
+            "config": config,
+            "members_status": members_status,
+            "health_checks": health_checks,
+        }
+
+    async def get_policy_routes(self) -> List[Dict[str, Any]]:
+        if self.demo_mode:
+            return DEMO_DATA["policy_routes"]
+        data = await self._get("/api/v2/cmdb/router/policy")
+        return data.get("results", [])
+
+    async def get_ospf(self) -> Dict[str, Any]:
+        if self.demo_mode:
+            return DEMO_DATA["ospf"]
+        config = await self._get_optional("/api/v2/cmdb/router/ospf", {})
+        neighbors = await self._get_optional("/api/v2/monitor/router/ospf/neighbors", [])
+        return {"config": config, "neighbors": neighbors}
+
+    async def get_bgp(self) -> Dict[str, Any]:
+        if self.demo_mode:
+            return DEMO_DATA["bgp"]
+        config = await self._get_optional("/api/v2/cmdb/router/bgp", {})
+        neighbors = await self._get_optional("/api/v2/monitor/router/bgp/neighbors", [])
+        return {"config": config, "neighbors": neighbors}
+
+    async def get_routing_objects(self) -> Dict[str, Any]:
+        if self.demo_mode:
+            return DEMO_DATA["routing_objects"]
+        prefix_lists = await self._get_optional("/api/v2/cmdb/router/prefix-list", [])
+        route_maps = await self._get_optional("/api/v2/cmdb/router/route-map", [])
+        access_lists = await self._get_optional("/api/v2/cmdb/router/access-list", [])
+        return {
+            "prefix_lists": prefix_lists,
+            "route_maps": route_maps,
+            "access_lists": access_lists,
+        }
+
+    async def get_diagnostics(self) -> Dict[str, Any]:
+        if self.demo_mode:
+            return DEMO_DATA["diagnostics"]
+        routing_table = await self._get_optional("/api/v2/monitor/router/ipv4", [])
+        arp_table = await self._get_optional("/api/v2/monitor/network/arp", [])
+        return {
+            "routing_table": routing_table,
+            "arp_table": arp_table,
+        }
+
+    async def get_local_in_policies(self) -> List[Dict[str, Any]]:
+        if self.demo_mode:
+            return DEMO_DATA["local_in_policies"]
+        data = await self._get("/api/v2/cmdb/firewall/local-in-policy")
+        return data.get("results", [])
+
+    async def get_dos_policies(self) -> List[Dict[str, Any]]:
+        if self.demo_mode:
+            return DEMO_DATA["dos_policies"]
+        data = await self._get("/api/v2/cmdb/firewall/DoS-policy")
+        return data.get("results", [])
+
+    async def get_webfilter_profiles(self) -> List[Dict[str, Any]]:
+        if self.demo_mode:
+            return DEMO_DATA["webfilter"]
+        data = await self._get("/api/v2/cmdb/webfilter/profile")
+        return data.get("results", [])
+
+    async def get_app_control_lists(self) -> List[Dict[str, Any]]:
+        if self.demo_mode:
+            return DEMO_DATA["app_control"]
+        data = await self._get("/api/v2/cmdb/application/list")
+        return data.get("results", [])
+
+    async def get_ssl_ssh_profiles(self) -> List[Dict[str, Any]]:
+        if self.demo_mode:
+            return DEMO_DATA["ssl_ssh"]
+        data = await self._get("/api/v2/cmdb/firewall/ssl-ssh-profile")
         return data.get("results", [])
 
     async def get_overview(self) -> Dict[str, Any]:

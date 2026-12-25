@@ -450,3 +450,123 @@ async def fg_routes():
         return {"mode": client.mode, "read_only": True, "total": len(items), "items": items}
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error leyendo rutas estaticas FortiGate: {e}")
+
+
+@app.get("/api/fortigate/dns")
+async def fg_dns():
+    client = get_client()
+    try:
+        data = await client.get_dns()
+        return {"mode": client.mode, "read_only": True, **data}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo DNS FortiGate: {e}")
+
+
+@app.get("/api/fortigate/sdwan")
+async def fg_sdwan():
+    client = get_client()
+    try:
+        data = await client.get_sdwan()
+        return {"mode": client.mode, "read_only": True, **data}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo SD-WAN FortiGate: {e}")
+
+
+@app.get("/api/fortigate/policy-routes")
+async def fg_policy_routes():
+    client = get_client()
+    try:
+        items = await client.get_policy_routes()
+        return {"mode": client.mode, "read_only": True, "total": len(items), "items": items}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo policy routes FortiGate: {e}")
+
+
+@app.get("/api/fortigate/ospf")
+async def fg_ospf():
+    client = get_client()
+    try:
+        data = await client.get_ospf()
+        return {"mode": client.mode, "read_only": True, **data}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo OSPF FortiGate: {e}")
+
+
+@app.get("/api/fortigate/bgp")
+async def fg_bgp():
+    client = get_client()
+    try:
+        data = await client.get_bgp()
+        return {"mode": client.mode, "read_only": True, **data}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo BGP FortiGate: {e}")
+
+
+@app.get("/api/fortigate/routing-objects")
+async def fg_routing_objects():
+    client = get_client()
+    try:
+        data = await client.get_routing_objects()
+        return {"mode": client.mode, "read_only": True, **data}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo routing objects FortiGate: {e}")
+
+
+@app.get("/api/fortigate/diagnostics")
+async def fg_diagnostics():
+    client = get_client()
+    try:
+        data = await client.get_diagnostics()
+        return {"mode": client.mode, "read_only": True, **data}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo diagnostics FortiGate: {e}")
+
+
+@app.get("/api/fortigate/local-in-policies")
+async def fg_local_in_policies():
+    client = get_client()
+    try:
+        items = await client.get_local_in_policies()
+        return {"mode": client.mode, "read_only": True, "total": len(items), "items": items}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo Local-In policies FortiGate: {e}")
+
+
+@app.get("/api/fortigate/dos-policies")
+async def fg_dos_policies():
+    client = get_client()
+    try:
+        items = await client.get_dos_policies()
+        return {"mode": client.mode, "read_only": True, "total": len(items), "items": items}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo DoS policies FortiGate: {e}")
+
+
+@app.get("/api/fortigate/webfilter")
+async def fg_webfilter():
+    client = get_client()
+    try:
+        items = await client.get_webfilter_profiles()
+        return {"mode": client.mode, "read_only": True, "total": len(items), "items": items}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo Web Filter FortiGate: {e}")
+
+
+@app.get("/api/fortigate/app-control")
+async def fg_app_control():
+    client = get_client()
+    try:
+        items = await client.get_app_control_lists()
+        return {"mode": client.mode, "read_only": True, "total": len(items), "items": items}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo Application Control FortiGate: {e}")
+
+
+@app.get("/api/fortigate/ssl-ssh")
+async def fg_ssl_ssh():
+    client = get_client()
+    try:
+        items = await client.get_ssl_ssh_profiles()
+        return {"mode": client.mode, "read_only": True, "total": len(items), "items": items}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error leyendo SSL/SSH Inspection FortiGate: {e}")
